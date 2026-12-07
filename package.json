@@ -5,6 +5,11 @@
   "license": "MIT",
   "scripts": {
     "build": "node $SKILL_DIR/scripts/build_network.mjs wetin.hocon --manifest agent-manifest.json",
-    "test": "node --test \"tests/*.test.mjs\""
+    "test": "node --test \"tests/*.test.mjs\"",
+    "deploy": "bash scripts/bundle.sh && wrangler deploy",
+    "preview": "wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.1"
   }
 }

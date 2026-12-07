@@ -3,3 +3,10 @@ node_modules/
 .env.*
 private/
 *.log
+dist/
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+!.env.example

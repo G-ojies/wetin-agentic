@@ -1,0 +1,13 @@
+// The Wetin agentic site, served as static assets on Cloudflare Workers.
+// Build dist/ first (scripts/bundle.sh), then: npx wrangler deploy
+// Only dist/ is uploaded: never point "directory" at the project root.
+{
+  "name": "wetin-agentic",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" },
+  // Default HTML handling: /bridge/action-bridge.html redirects (same origin) to
+  // /bridge/action-bridge, which the runtime follows. "none" would make / a 404.
+  // No per-version preview URLs: an old version stays reachable through one.
+  "preview_urls": false,
+  "observability": { "enabled": true }
+}
