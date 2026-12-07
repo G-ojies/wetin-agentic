@@ -5,8 +5,8 @@
   "main": "worker.mjs",
   "compatibility_date": "2025-09-15",
   "vars": {
-    // The site origins that may call the router. Add the hosted site's origin when it is up.
-    "SITE_ORIGINS": "https://wetin-agentic.wetin-hotline-cloudflare.workers.dev,http://localhost:8070,http://127.0.0.1:8070",
+    // The site origins that may call the router: Wetin, the demo partner, and local runs.
+    "SITE_ORIGINS": "https://wetin-agentic.wetin-hotline-cloudflare.workers.dev,https://wetin-help-desk-demo.wetin-hotline-cloudflare.workers.dev,http://localhost:8070,http://127.0.0.1:8070",
     "MAX_TOKENS": "900"
   },
   "ratelimits": [

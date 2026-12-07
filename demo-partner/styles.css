@@ -1,0 +1,7 @@
+@import url("assistant.css");
+:root { --ns-primary: #7c2d12; }
+body { font-family: system-ui, sans-serif; max-width: 56rem; margin: 0 auto; padding: 1rem; line-height: 1.5; color: #1c1917; }
+header h1 { margin: 0.2rem 0; color: #7c2d12; }
+.demo-flag { display: inline-block; background: #fef3c7; border: 1px solid #f59e0b; padding: 0.1rem 0.5rem; border-radius: 4px; font-size: 0.85rem; }
+a { color: #9a3412; }
+section { margin: 1.5rem 0; }

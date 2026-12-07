@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Renters' Help Desk (demo)</title>
+  <meta name="description" content="A demo partner site: a renters' help desk whose assistant asks the Wetin agent site what Nigerian law says.">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <header>
+    <p class="demo-flag">Demo site. Not a real organisation.</p>
+    <h1>Renters' Help Desk</h1>
+    <p>Practical help for renters in Lagos: what to keep, what to ask, and where to read the law.</p>
+  </header>
+  <main>
+    <section id="desk" aria-labelledby="desk-heading">
+      <h2 id="desk-heading">Before you talk to your landlord</h2>
+      <ul id="desk-tips">
+        <li>Keep every rent receipt and your tenancy agreement.</li>
+        <li>Write down the date you got any notice, and keep the notice itself.</li>
+        <li>Ask for any demand in writing.</li>
+      </ul>
+      <p id="law-link">For what the law says, this desk asks <a id="wetin-link" href="https://wetin-agentic.wetin-hotline-cloudflare.workers.dev/">Wetin</a>, which reads eight Nigerian statutes and gives the exact section.</p>
+      <p id="desk-limits">This desk does not give legal advice, contact landlords, or file anything for you.</p>
+    </section>
+
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask the help desk</h2>
+      <p>Tell the assistant about your rent or your landlord. For the law, it asks Wetin, after you agree on a card.</p>
+      <p class="assistant-note">Your messages go to the AI provider in the settings below. A question for Wetin is sent to Wetin's agents only after you agree.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

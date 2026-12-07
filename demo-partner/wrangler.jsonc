@@ -1,0 +1,9 @@
+// The demo partner site (Renters' Help Desk), static assets on Cloudflare Workers.
+// Build dist/ first (./bundle.sh), then: npx wrangler deploy. Only dist/ is uploaded.
+{
+  "name": "wetin-help-desk-demo",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" },
+  "preview_urls": false,
+  "observability": { "enabled": true }
+}
