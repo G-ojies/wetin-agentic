@@ -98,8 +98,10 @@ export function createRouter({ key, upstream = "https://otari.ai/api/v1", origin
     }
     if (!up) return reply(502, "The AI provider could not be reached. Try again in a moment.");
     if (!up.ok) {
-      log("error", "upstream", up.status, (await up.text()).slice(0, 200));
-      const spent = up.status === 402 || up.status === 429;
+      const detail = (await up.text()).slice(0, 300);
+      log("error", "upstream", up.status, detail);
+      // Otari answers 403 "API key has $... of budget remaining" when the key's daily cap is spent.
+      const spent = up.status === 402 || up.status === 429 || (up.status === 403 && /budget/i.test(detail));
       return reply(spent ? 429 : 502, spent ? ALLOWANCE_USED : "The AI provider had a problem. Try again.");
     }
     log("info", "ok", body.model, "->", policy, `${raw.length}B`, `auth-from-browser=${request.headers.has("authorization")}`);

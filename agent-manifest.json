@@ -22,7 +22,7 @@
     }
   ],
   "llm_router": {
-    "base_url": "http://127.0.0.1:8787/v1",
+    "base_url": "https://wetin-agentic-router.wetin-hotline-cloudflare.workers.dev/v1",
     "publisher_funded": true,
     "mock": false,
     "byok_router": "https://api.otari.ai/api/v1"

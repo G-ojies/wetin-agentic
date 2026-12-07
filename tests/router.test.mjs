@@ -10,7 +10,8 @@ let upstreamStatus = [200];
 globalThis.fetch = async (url, init) => {
   sent.push({ url, init, body: JSON.parse(init.body) });
   const status = upstreamStatus.length > 1 ? upstreamStatus.shift() : upstreamStatus[0];
-  return new Response(status === 200 ? "data: {}\n\n" : "nope", { status, headers: { "content-type": "text/event-stream" } });
+  const text = status === 200 ? "data: {}\n\n" : status === 403 ? '{"detail":"API key has $0.0005 of budget remaining"}' : "nope";
+  return new Response(text, { status, headers: { "content-type": "text/event-stream" } });
 };
 
 function router(limit) {
@@ -64,4 +65,13 @@ test("retries once on a provider 5xx, and a spent key reads as the day's allowan
   const res = await router()(ask({ model: MODEL, messages: [] }), "ip");
   assert.equal(res.status, 429);
   assert.match(await res.text(), /allowance/);
+});
+
+test("a spent daily budget (Otari's 403) reads as the day's allowance, other 4xx as a provider problem", async () => {
+  upstreamStatus = [403];
+  const spent = await router()(ask({ model: MODEL, messages: [] }), "ip");
+  assert.equal(spent.status, 429);
+  assert.match(await spent.text(), /allowance/);
+  upstreamStatus = [400];
+  assert.equal((await router()(ask({ model: MODEL, messages: [] }), "ip")).status, 502);
 });
