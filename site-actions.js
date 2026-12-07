@@ -6,7 +6,8 @@ import { App } from "./script.js";
 // The statutes in data/corpus.json. An enum stops the model from inventing a statute.
 const STATUTES = ["acja", "child-rights", "constitution", "cybercrimes", "labour-act", "ndpa", "police-act", "tenancy-lagos"];
 
-class SiteActions {
+// The bridge (bridge/bridge-actions.js) reuses these definitions with a fresh page of its own.
+export class SiteActions {
   static registerActions(actions) {
     actions.register(SiteActions.siteInfoAction());
     actions.register(SiteActions.searchAction());
@@ -15,7 +16,7 @@ class SiteActions {
     actions.register(SiteActions.detectLanguageAction());
   }
 
-  static detectLanguageAction() {
+  static detectLanguageAction(page = App.page) {
     return {
       name: "detect_language",
       description:
@@ -27,11 +28,11 @@ class SiteActions {
         required: ["message"],
         properties: { message: { type: "string", minLength: 1, maxLength: 2000, description: "The visitor's latest message, exactly as they wrote it." } },
       },
-      execute: async (args) => App.page.replyLanguage(args.message),
+      execute: async (args) => page.replyLanguage(args.message),
     };
   }
 
-  static siteInfoAction() {
+  static siteInfoAction(page = App.page) {
     return {
       name: "get_site_info",
       description:
@@ -39,13 +40,13 @@ class SiteActions {
       effect: "read",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       execute: async () => {
-        await App.page.ensureLoaded();
-        return App.page.getState();
+        await page.ensureLoaded();
+        return page.getState();
       },
     };
   }
 
-  static searchAction() {
+  static searchAction(page = App.page) {
     return {
       name: "search_statutes",
       description:
@@ -62,13 +63,13 @@ class SiteActions {
         },
       },
       execute: async (args) => {
-        await App.page.ensureLoaded();
-        return App.page.searchStatutes(args.query, args.limit ?? 5, args.statute);
+        await page.ensureLoaded();
+        return page.searchStatutes(args.query, args.limit ?? 5, args.statute);
       },
     };
   }
 
-  static readSectionAction() {
+  static readSectionAction(page = App.page) {
     return {
       name: "read_section",
       description:
@@ -81,13 +82,13 @@ class SiteActions {
         properties: { id: { type: "string", minLength: 3, maxLength: 40, description: "Section id from website_search_statutes, such as 'acja:6'." } },
       },
       execute: async (args) => {
-        await App.page.ensureLoaded();
-        return App.page.readSection(args.id);
+        await page.ensureLoaded();
+        return page.readSection(args.id);
       },
     };
   }
 
-  static checkQuoteAction() {
+  static checkQuoteAction(page = App.page) {
     return {
       name: "check_quote",
       description:
@@ -103,8 +104,8 @@ class SiteActions {
         },
       },
       execute: async (args) => {
-        await App.page.ensureLoaded();
-        return App.page.checkQuote(args.id, args.quote);
+        await page.ensureLoaded();
+        return page.checkQuote(args.id, args.quote);
       },
     };
   }

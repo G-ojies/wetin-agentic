@@ -1,0 +1,139 @@
+// Tests for each of Wetin's actions, on the page and through the bridge.
+// Run: node --test "tests/*.test.mjs"
+// They use the real corpus (data/corpus.json) and call no LLM provider.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { ActionRegistry } from "../runtime/actions.js";
+
+// The page fetches data/corpus.json next to its module. Node cannot fetch a file: URL, so
+// serve those from disk; every other request fails, so no test reaches the network.
+globalThis.fetch = async (url) => {
+  const u = new URL(String(url));
+  if (u.protocol === "file:") return new Response(await readFile(u), { status: 200 });
+  throw new Error(`No network in tests: ${u.href}`);
+};
+
+const { App } = await import("../script.js");
+const { registerActions } = await import("../site-actions.js");
+const bridge = await import("../bridge/bridge-actions.js");
+const manifest = JSON.parse(await readFile(new URL("../agent-manifest.json", import.meta.url), "utf8"));
+
+const BASE = "http://localhost:8080";
+
+class WetinActionTest {
+  /** Collect the definitions a module registers, by name. */
+  static collect(register) {
+    const defs = new Map();
+    register({ register: (d) => defs.set(d.name, d) });
+    return defs;
+  }
+
+  /** Run one of the page's actions through the runtime's own registry, as the agent would. */
+  static async call(name, args) {
+    const registry = new ActionRegistry();
+    await registerActions({ register: registry.register.bind(registry, { base: BASE, network: "wetin" }) });
+    const entry = registry.catalog({ base: BASE, network: "wetin" }).find((a) => a.name === name);
+    assert.ok(entry, `${name} is not registered`);
+    const plan = registry.prepare({ kind: "action", action: entry.ref, arguments: args });
+    const [receipt] = await registry.execute(plan, async () => true, "test");
+    assert.equal(receipt.status, "succeeded", receipt.error);
+    return receipt.result;
+  }
+
+  static async ids(query, statute) {
+    const r = await WetinActionTest.call("search_statutes", statute ? { query, statute, limit: 8 } : { query, limit: 8 });
+    assert.equal(r.ok, true, r.reason);
+    return r.results.map((x) => x.id);
+  }
+}
+
+test("every page action only reads, and agentTools lists exactly the page's actions", () => {
+  const defs = WetinActionTest.collect(registerActions);
+  assert.deepEqual([...defs.keys()].sort(), [...manifest.actions.agentTools].sort());
+  for (const d of defs.values()) {
+    assert.equal(d.effect, "read", `${d.name} must only read`);
+    assert.equal(d.inputSchema.additionalProperties, false, `${d.name} must refuse unknown arguments`);
+  }
+});
+
+test("search finds the section that settles a common question", async () => {
+  assert.ok((await WetinActionTest.ids("notice to quit yearly tenant", "tenancy-lagos")).includes("tenancy-lagos:13"));
+  assert.ok((await WetinActionTest.ids("arrested detained brought before court reasonable time")).includes("constitution:35"));
+  assert.ok((await WetinActionTest.ids("wages absence temporary illness", "labour-act")).includes("labour-act:16"));
+});
+
+test("search refuses an unknown statute and empty words", async () => {
+  const bad = await WetinActionTest.call("search_statutes", { query: "notice", statute: "nonsense" }).catch((e) => ({ ok: false, reason: e.message }));
+  assert.equal(bad.ok, false);
+  const page = App.page;
+  await page.ensureLoaded();
+  assert.equal(page.searchStatutes("   ").ok, false);
+});
+
+test("read_section returns the full text and its source, and refuses an unknown id", async () => {
+  const r = await WetinActionTest.call("read_section", { id: "constitution:35" });
+  assert.equal(r.ok, true);
+  assert.match(r.text, /forty kilometres/);
+  assert.match(r.source, /^https:\/\//);
+  const miss = await WetinActionTest.call("read_section", { id: "constitution:9999" });
+  assert.equal(miss.ok, false);
+});
+
+test("check_quote accepts the law's own words and rejects a claim that is not in it", async () => {
+  const real = await WetinActionTest.call("check_quote", {
+    id: "labour-act:16",
+    quote: "a worker shall be entitled to be paid wages up to twelve working days in any one calendar year",
+  });
+  assert.equal(real.verbatim, true);
+  // Case, punctuation and line breaks are ignored, nothing else.
+  const caps = await WetinActionTest.call("check_quote", { id: "labour-act:16", quote: "A WORKER shall be entitled, to be paid wages" });
+  assert.equal(caps.verbatim, true);
+  const fake = await WetinActionTest.call("check_quote", { id: "constitution:35", quote: "the police can detain anyone for one month without charge" });
+  assert.equal(fake.verbatim, false);
+  const short = await WetinActionTest.call("check_quote", { id: "constitution:35", quote: "reasonable time" });
+  assert.equal(short.ok, false);
+});
+
+test("detect_language tells Pidgin from English", async () => {
+  const cases = [
+    ["My landlord for Lagos wan pursue me commot. How much notice he suppose give me?", "pidgin"],
+    ["Police don arrest my brother since yesterday", "pidgin"],
+    ["Oga no pay me salary", "pidgin"],
+    ["Police arrested my brother yesterday. How long can they hold him?", "english"],
+    ["Can my employer refuse to pay my salary because I was sick for a week?", "english"],
+    ["Is that in the law?", "english"],
+  ];
+  for (const [message, language] of cases) {
+    assert.equal((await WetinActionTest.call("detect_language", { message })).language, language, message);
+  }
+});
+
+test("the agent's reads change nothing on the page", async () => {
+  const page = App.page;
+  page.showSearch("notice to quit");
+  page.showSection("tenancy-lagos:13");
+  const before = JSON.stringify(page.getState().page);
+  await WetinActionTest.call("search_statutes", { query: "arrest without warrant" });
+  await WetinActionTest.call("read_section", { id: "constitution:35" });
+  await WetinActionTest.call("check_quote", { id: "constitution:35", quote: "brought before a court of law" });
+  assert.equal(JSON.stringify(page.getState().page), before);
+});
+
+test("the bridge shares only reads, with exact callers, from a page of its own", async () => {
+  const shared = WetinActionTest.collect(bridge.registerActions);
+  assert.deepEqual([...shared.keys()].sort(), [...manifest.actions.agentTools].sort());
+  for (const d of shared.values()) {
+    assert.equal(d.effect, "read");
+    assert.equal(d.availability, "bridge");
+    assert.ok(d.callerOrigins.length > 0 && !d.callerOrigins.includes("*"), `${d.name} must list exact callers until the owner agrees to "*"`);
+    for (const o of d.callerOrigins) assert.equal(new URL(o).origin, o, `${o} is not an exact origin`);
+  }
+  // What one visitor has open on Wetin's page never reaches another site.
+  App.page.showSearch("notice to quit");
+  const info = await shared.get("get_site_info").execute({});
+  assert.equal(info.page, undefined);
+  assert.equal(info.statutes.length, 8);
+  const r = await shared.get("search_statutes").execute({ query: "notice to quit yearly tenant", statute: "tenancy-lagos" });
+  assert.ok(r.results.some((x) => x.id === "tenancy-lagos:13"));
+});

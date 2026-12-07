@@ -101,7 +101,7 @@ const SITE_FACTS = {
   sources: "Each section links to its official source, given with the section.",
 };
 
-class WetinPage {
+export class WetinPage {
   constructor() {
     this.index = null;
     this.statutes = [];
