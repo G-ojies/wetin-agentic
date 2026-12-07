@@ -1,0 +1,96 @@
+// Registers Wetin's operations with the agent runtime. agent-manifest.json loads this module
+// through "actions.module"; the names in "actions.agentTools" become model tools called
+// website_<name>. Every action here only reads: none changes the page or sends anything.
+import { App } from "./script.js";
+
+// The statutes in data/corpus.json. An enum stops the model from inventing a statute.
+const STATUTES = ["acja", "child-rights", "constitution", "cybercrimes", "labour-act", "ndpa", "police-act", "tenancy-lagos"];
+
+class SiteActions {
+  static registerActions(actions) {
+    actions.register(SiteActions.siteInfoAction());
+    actions.register(SiteActions.searchAction());
+    actions.register(SiteActions.readSectionAction());
+    actions.register(SiteActions.checkQuoteAction());
+  }
+
+  static siteInfoAction() {
+    return {
+      name: "get_site_info",
+      description:
+        "Read what Wetin covers: the eight statutes (key, name, number of sections), what the site cannot do, and the not-legal-advice note. Call it when the visitor asks what Wetin covers or asks for something outside it.",
+      effect: "read",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      execute: async () => {
+        await App.page.ensureLoaded();
+        return App.page.getState();
+      },
+    };
+  }
+
+  static searchAction() {
+    return {
+      name: "search_statutes",
+      description:
+        "Search the eight Nigerian statutes. Returns up to 8 sections, each with id, label (say it exactly when citing), title, the first 600 characters and the official source link. Use formal legal words, not the visitor's words: 'arrest without warrant', 'notice to quit yearly tenant', 'wages payment'. Make 2 or 3 searches with different words when the first misses.",
+      effect: "read",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["query"],
+        properties: {
+          query: { type: "string", minLength: 2, maxLength: 200, description: "Search words in formal legal English." },
+          limit: { type: "integer", minimum: 1, maximum: 8, description: "How many sections to return (default 5)." },
+          statute: { type: "string", enum: STATUTES, description: "Only search this statute (optional)." },
+        },
+      },
+      execute: async (args) => {
+        await App.page.ensureLoaded();
+        return App.page.searchStatutes(args.query, args.limit ?? 5, args.statute);
+      },
+    };
+  }
+
+  static readSectionAction() {
+    return {
+      name: "read_section",
+      description:
+        "Read the full official text of one section by its id from a search result, such as 'constitution:35'. Read a section before you rely on it or quote it: a search excerpt can stop before the part that matters.",
+      effect: "read",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["id"],
+        properties: { id: { type: "string", minLength: 3, maxLength: 40, description: "Section id from website_search_statutes, such as 'acja:6'." } },
+      },
+      execute: async (args) => {
+        await App.page.ensureLoaded();
+        return App.page.readSection(args.id);
+      },
+    };
+  }
+
+  static checkQuoteAction() {
+    return {
+      name: "check_quote",
+      description:
+        "Check that a quote is word for word in a section (case, punctuation and line breaks ignored, at least 4 words). Returns verbatim true or false. Call it for every quote before you give it, and drop any quote that comes back false.",
+      effect: "read",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["id", "quote"],
+        properties: {
+          id: { type: "string", minLength: 3, maxLength: 40, description: "Section id, such as 'constitution:35'." },
+          quote: { type: "string", minLength: 10, maxLength: 1000, description: "The exact words you want to quote." },
+        },
+      },
+      execute: async (args) => {
+        await App.page.ensureLoaded();
+        return App.page.checkQuote(args.id, args.quote);
+      },
+    };
+  }
+}
+
+export const registerActions = SiteActions.registerActions;

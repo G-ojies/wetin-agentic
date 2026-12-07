@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wetin: know your rights under Nigerian law</title>
+  <meta name="description" content="Search and read eight Nigerian statutes, check a quote against the official text, and ask an assistant in English or Pidgin.">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="ui.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1>Wetin</h1>
+    <p class="tagline">Know your rights under Nigerian law, in plain English or Pidgin. Every answer comes from the text of the law.</p>
+  </header>
+
+  <main>
+    <section id="search-panel" aria-labelledby="search-heading">
+      <h2 id="search-heading">Search the law</h2>
+      <form id="search-form" role="search">
+        <label for="search-query">What is happening?</label>
+        <div class="row">
+          <input id="search-query" name="query" type="search" maxlength="200" placeholder="For example: police search without a warrant" required>
+          <button type="submit">Search</button>
+        </div>
+      </form>
+      <p id="search-status" role="status"></p>
+      <ol id="search-results" class="results"></ol>
+    </section>
+
+    <section id="reader" aria-labelledby="reader-heading" hidden>
+      <h2 id="reader-heading">Section</h2>
+      <p id="reader-meta" class="meta"></p>
+      <pre id="reader-text" class="law"></pre>
+      <p><a id="reader-source" href="#" target="_blank" rel="noopener">Official source</a></p>
+    </section>
+
+    <section id="quote-panel" aria-labelledby="quote-heading">
+      <h2 id="quote-heading">Check a quote</h2>
+      <p>Someone quoted the law to you? Check if the words are really in the section.</p>
+      <form id="quote-form">
+        <label for="quote-section">Section id</label>
+        <input id="quote-section" name="id" maxlength="40" placeholder="constitution:35" required>
+        <label for="quote-text">Quote</label>
+        <textarea id="quote-text" name="quote" rows="3" maxlength="1000" required></textarea>
+        <button type="submit">Check</button>
+      </form>
+      <p id="quote-result" role="status"></p>
+    </section>
+
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask Wetin</h2>
+      <p>Tell the assistant what happened, in English or Pidgin. It looks up the law, checks every quote word for word, and tells you which section says so.</p>
+      <p class="assistant-note">Your messages and the sections the assistant reads go to the AI provider in the settings below. Wetin gives general legal information, not advice on your case.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Statute text from official sources, linked with each section. General information, not legal advice.</p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "wetin"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

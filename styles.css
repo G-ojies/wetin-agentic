@@ -1,0 +1,36 @@
+@import url("assistant.css");
+
+:root {
+  --green: #14532d;
+  --green-soft: #dcfce7;
+  --ink: #1c1917;
+  --muted: #57534e;
+  --paper: #fafaf9;
+  --line: #d6d3d1;
+  --red: #991b1b;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+body { margin: 0; line-height: 1.5; }
+.top { background: var(--green); color: #fff; padding: 2rem 1.25rem 1.5rem; }
+.top h1 { margin: 0; font-size: 2.2rem; letter-spacing: -0.02em; }
+.tagline { margin: 0.4rem 0 0; max-width: 46rem; opacity: 0.92; }
+main { max-width: 60rem; margin: 0 auto; padding: 1rem 1.25rem 3rem; display: grid; gap: 1.5rem; }
+section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem 1.25rem; }
+h2 { margin: 0 0 0.6rem; font-size: 1.25rem; }
+label { display: block; font-weight: 600; margin: 0.5rem 0 0.25rem; }
+input, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 0.55rem 0.65rem; border: 1px solid var(--line); border-radius: 6px; }
+.row { display: flex; gap: 0.5rem; }
+button { font: inherit; background: var(--green); color: #fff; border: 0; border-radius: 6px; padding: 0.55rem 1rem; cursor: pointer; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #86efac; outline-offset: 1px; }
+#quote-form button { margin-top: 0.6rem; }
+.results { padding-left: 1.2rem; }
+.results li { margin: 0.7rem 0; }
+.linklike { background: none; color: var(--green); padding: 0; text-align: left; font-weight: 600; text-decoration: underline; }
+.excerpt { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.92rem; }
+.meta { color: var(--muted); margin-top: -0.3rem; }
+.law { white-space: pre-wrap; font-family: Georgia, "Times New Roman", serif; font-size: 1rem; background: var(--paper); padding: 0.9rem; border-radius: 6px; max-height: 28rem; overflow: auto; }
+.verified { color: var(--green); font-weight: 600; }
+.not-found { color: var(--red); font-weight: 600; }
+footer { text-align: center; color: var(--muted); font-size: 0.9rem; padding: 1rem; }

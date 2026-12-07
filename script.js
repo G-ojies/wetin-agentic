@@ -1,0 +1,207 @@
+// Wetin: Nigerian statutes you can search, read and quote-check. One page object, App.page,
+// serves both the page's own controls and the assistant's site actions (site-actions.js),
+// so both follow the same rules.
+
+/** Statute text normalised for quote checks: NFKC, lower case, punctuation to spaces.
+ * The same rule as the Sabi subnet (sabi/corpus.py normalise) and the Wetin hotline. */
+export function normalise(text) {
+  return String(text)
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}_\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const STOP = new Set(
+  "a an and are as at be by for from has have he her his i if in into is it its may of on or our shall she such that the their them then there these they this to under was were which who will with without you your".split(" "),
+);
+
+function tokens(text) {
+  return normalise(text).split(" ").filter((t) => t.length > 1 && !STOP.has(t));
+}
+
+// Sections that match almost any query (definitions, short titles) are left out of search.
+const NOT_SEARCHABLE = /^(interpretations?|citation|short title|definitions?)$/i;
+
+/** Plain BM25 over section title and text. Small enough to run in the browser. */
+export class StatuteIndex {
+  constructor(sections) {
+    this.sections = sections;
+    this.byId = new Map(sections.map((s) => [s.id, s]));
+    this.docs = [];
+    this.df = new Map();
+    for (const s of sections) {
+      if (NOT_SEARCHABLE.test(String(s.title).trim())) continue;
+      const tf = new Map();
+      // The title counts three times: it names what the section is about.
+      const words = [...tokens(s.title), ...tokens(s.title), ...tokens(s.title), ...tokens(s.text)];
+      for (const w of words) tf.set(w, (tf.get(w) || 0) + 1);
+      for (const w of tf.keys()) this.df.set(w, (this.df.get(w) || 0) + 1);
+      this.docs.push({ id: s.id, tf, len: words.length });
+    }
+    this.avgLen = this.docs.reduce((n, d) => n + d.len, 0) / Math.max(1, this.docs.length);
+  }
+
+  search(query, limit = 5) {
+    const q = [...new Set(tokens(query))];
+    if (!q.length) return [];
+    const N = this.docs.length;
+    const k1 = 1.4;
+    const b = 0.75;
+    const scored = [];
+    for (const d of this.docs) {
+      let score = 0;
+      for (const w of q) {
+        const f = d.tf.get(w);
+        if (!f) continue;
+        const df = this.df.get(w);
+        const idf = Math.log(1 + (N - df + 0.5) / (df + 0.5));
+        score += (idf * f * (k1 + 1)) / (f + k1 * (1 - b + (b * d.len) / this.avgLen));
+      }
+      if (score > 0) scored.push([d.id, score]);
+    }
+    scored.sort((x, y) => y[1] - x[1]);
+    return scored.slice(0, limit).map(([id, score]) => ({ section: this.byId.get(id), score }));
+  }
+}
+
+/** How a section is named out loud and in answers, e.g. "section 35 of the Constitution". */
+export function sectionLabel(s) {
+  return `section ${s.section} of the ${s.statuteShort.replace(/^the /i, "")}`;
+}
+
+/** Facts about the site that live in code, not in agent instructions. */
+const SITE_FACTS = {
+  what: "Wetin lets you search and read the official text of eight Nigerian statutes and check quotes against them.",
+  notLegalAdvice: "Wetin gives general legal information from the text of the law. It is not a lawyer and does not give advice on a particular case.",
+  notSupported: [
+    "case law, court judgments and how courts have applied a section",
+    "laws other than the eight statutes listed here, including other states' tenancy laws",
+    "contacting a lawyer, the police or any office for the visitor",
+    "filing a complaint or any court document",
+  ],
+  sources: "Each section links to its official source, given with the section.",
+};
+
+class WetinPage {
+  constructor() {
+    this.index = null;
+    this.statutes = [];
+    this.lastSearch = null; // what the page's results panel shows
+    this.openSection = null; // the section open in the reader
+  }
+
+  /** Fetch data/corpus.json next to this module, once. Both the page and the actions await it. */
+  ensureLoaded() {
+    if (this.index) return Promise.resolve();
+    this.loading ??= fetch(new URL("./data/corpus.json", import.meta.url))
+      .then((r) => {
+        if (!r.ok) throw new Error(`corpus HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((sections) => this.load(sections))
+      .catch((e) => {
+        this.loading = null;
+        throw e;
+      });
+    return this.loading;
+  }
+
+  /** Load the corpus (an array of sections) once. */
+  load(sections) {
+    this.index = new StatuteIndex(sections);
+    const seen = new Map();
+    for (const s of sections) {
+      if (!seen.has(s.statute)) seen.set(s.statute, { key: s.statute, name: s.statuteName, short: s.statuteShort, jurisdiction: s.jurisdiction, sections: 0 });
+      seen.get(s.statute).sections++;
+    }
+    this.statutes = [...seen.values()];
+  }
+
+  ready() {
+    if (!this.index) throw new Error("statutes not loaded yet");
+  }
+
+  statuteKeys() {
+    return this.statutes.map((s) => s.key);
+  }
+
+  /** Site facts, the statutes covered, and what the page shows now. */
+  getState() {
+    this.ready();
+    return {
+      ...structuredClone(SITE_FACTS),
+      statutes: this.statutes.map((s) => ({ ...s })),
+      page: {
+        lastSearch: this.lastSearch ? { query: this.lastSearch.query, resultIds: this.lastSearch.results.map((r) => r.id) } : null,
+        openSection: this.openSection,
+      },
+    };
+  }
+
+  /** Search the statutes. Changes nothing on the page. */
+  searchStatutes(query, limit = 5, statute = undefined) {
+    this.ready();
+    const q = String(query || "").trim();
+    if (!q) return { ok: false, reason: "Give some words to search for.", field: "query" };
+    if (statute && !this.statuteKeys().includes(statute)) return { ok: false, reason: `No statute called "${statute}" here.`, field: "statute" };
+    const n = Math.max(1, Math.min(8, Number(limit) || 5));
+    let hits = this.index.search(q, statute ? 200 : n);
+    if (statute) hits = hits.filter((h) => h.section.statute === statute).slice(0, n);
+    return {
+      ok: true,
+      query: q,
+      results: hits.map(({ section: s }) => ({
+        id: s.id,
+        label: sectionLabel(s),
+        title: s.title,
+        excerpt: s.text.replace(/\s+/g, " ").slice(0, 600),
+        source: s.url,
+      })),
+    };
+  }
+
+  /** The full text of one section. Changes nothing on the page. */
+  readSection(id) {
+    this.ready();
+    const s = this.index.byId.get(String(id));
+    if (!s) return { ok: false, reason: `There is no section "${id}" here. Use an id from a search result, such as "constitution:35".`, field: "id" };
+    return { ok: true, id: s.id, label: sectionLabel(s), statute: s.statuteName, title: s.title, text: s.text, source: s.url };
+  }
+
+  /**
+   * Is `quote` word for word in section `id`? Punctuation, case and line breaks are ignored,
+   * nothing else. Changes nothing on the page.
+   */
+  checkQuote(id, quote) {
+    this.ready();
+    const s = this.index.byId.get(String(id));
+    if (!s) return { ok: false, reason: `There is no section "${id}" here.`, field: "id" };
+    const q = normalise(quote);
+    const words = q ? q.split(" ").length : 0;
+    if (words < 4) return { ok: false, reason: "A quote needs at least 4 words to check.", field: "quote" };
+    const found = normalise(s.text).includes(q);
+    return { ok: true, id: s.id, label: sectionLabel(s), verbatim: found, words, source: s.url };
+  }
+
+  // Page operations: the page's own form and reader call these. They show results on the page.
+
+  showSearch(query) {
+    const r = this.searchStatutes(query, 8);
+    if (r.ok) this.lastSearch = { query: r.query, results: r.results };
+    this.render?.();
+    return r;
+  }
+
+  showSection(id) {
+    const r = this.readSection(id);
+    if (r.ok) this.openSection = r.id;
+    this.render?.();
+    return r;
+  }
+}
+
+export class App {
+  static page = new WetinPage();
+}
