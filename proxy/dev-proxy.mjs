@@ -42,6 +42,9 @@ function text(res, code, msg) {
   res.end(msg);
 }
 
+// A single failed request must never stop the proxy.
+process.on("unhandledRejection", (e) => console.error(new Date().toISOString(), "unhandled", e?.message || e));
+
 http
   .createServer(async (req, res) => {
     cors(req, res);
@@ -80,24 +83,38 @@ http
       out.tool_choice = body.tool_choice ?? "auto";
     }
     let up;
-    try {
-      // The browser's own Authorization header, if any, is never forwarded.
-      up = await fetch(`${UPSTREAM}/chat/completions`, {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${KEY}` },
-        body: JSON.stringify(out),
-        signal: AbortSignal.timeout(90_000),
-      });
-    } catch (e) {
-      return text(res, 502, "The AI provider could not be reached. Try again in a moment.");
+    // One retry when the provider fails before sending anything (network drop or 5xx);
+    // nothing has reached the browser yet, so a retry cannot duplicate output.
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        // The browser's own Authorization header, if any, is never forwarded.
+        up = await fetch(`${UPSTREAM}/chat/completions`, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${KEY}` },
+          body: JSON.stringify(out),
+          signal: AbortSignal.timeout(90_000),
+        });
+      } catch (e) {
+        up = null;
+      }
+      if (up && (up.ok || up.status < 500)) break;
+      console.error(new Date().toISOString(), "upstream attempt", attempt, up ? up.status : "network error");
+      if (attempt === 1) await new Promise((r) => setTimeout(r, 1500));
     }
+    if (!up) return text(res, 502, "The AI provider could not be reached. Try again in a moment.");
     if (!up.ok) {
       const detail = (await up.text()).slice(0, 200);
       console.error(new Date().toISOString(), "upstream", up.status, detail);
       return text(res, up.status === 402 || up.status === 429 ? 429 : 502, up.status === 402 || up.status === 429 ? "Today's free allowance on this site is used up. To keep going, add your own key in AI model settings." : "The AI provider had a problem. Try again.");
     }
     res.writeHead(200, { "content-type": up.headers.get("content-type") || "text/event-stream", "cache-control": "no-cache" });
-    for await (const c of up.body) res.write(c);
+    try {
+      for await (const c of up.body) res.write(c);
+    } catch (e) {
+      // The provider dropped the stream midway. End this reply; the browser reports the
+      // incomplete answer, and the proxy keeps serving other requests.
+      console.error(new Date().toISOString(), "stream cut", e.cause?.code || e.message);
+    }
     res.end();
     console.log(new Date().toISOString(), "ok", body.model, `${size}B`, `auth-from-browser=${Boolean(req.headers.authorization)}`);
   })

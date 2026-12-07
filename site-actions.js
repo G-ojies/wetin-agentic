@@ -12,6 +12,23 @@ class SiteActions {
     actions.register(SiteActions.searchAction());
     actions.register(SiteActions.readSectionAction());
     actions.register(SiteActions.checkQuoteAction());
+    actions.register(SiteActions.detectLanguageAction());
+  }
+
+  static detectLanguageAction() {
+    return {
+      name: "detect_language",
+      description:
+        "For the front assistant only. Says whether to answer in Nigerian Pidgin or English, from the visitor's latest message, and returns the rule to follow. Call it in your first reply of every turn, in the same reply as your other calls, and follow its rule when you write the answer.",
+      effect: "read",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["message"],
+        properties: { message: { type: "string", minLength: 1, maxLength: 2000, description: "The visitor's latest message, exactly as they wrote it." } },
+      },
+      execute: async (args) => App.page.replyLanguage(args.message),
+    };
   }
 
   static siteInfoAction() {

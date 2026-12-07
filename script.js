@@ -13,6 +13,23 @@ export function normalise(text) {
     .trim();
 }
 
+// Pidgin detection, ported from the Wetin hotline (src/topics.ts), where it was tested on
+// real calls. "commot" is added: callers spell it both ways.
+const PIDGIN = /\b(wetin|dey|wan|abeg|oga|una|dem|sabi|comot|commot|wahala|na im|e don|no fit|i fit|make i|how far|abi|sef|o+)\b/i;
+const PIDGIN_GRAMMAR = /\b(no (pay|gree|give|answer|return|allow|let) (me|us|him|her|dem|am|una|my)|don (pay|carry|comot|commot|collect|seize|beat|arrest|lock|pursue|sack|chop)|carry (me|am|us|him|her) go|for (house|station)\b(?! of)|i no (know|sabi|get|fit))\b/i;
+
+/** True when the text uses Nigerian Pidgin words or grammar. */
+export function looksPidgin(text) {
+  const t = String(text || "");
+  if (PIDGIN_GRAMMAR.test(t)) return true;
+  return (t.match(new RegExp(PIDGIN, "gi")) ?? []).length >= 1 && /\b(wetin|dey|wan|abeg|una|dem|sabi|comot|commot|wahala|fit|make)\b/i.test(t);
+}
+
+const REPLY_RULES = {
+  pidgin: "Write your whole answer in Nigerian Pidgin, every sentence, warm and plain. Keep section labels, numbers and quotes exactly as they are.",
+  english: "Write your whole answer in plain English. Keep section labels, numbers and quotes exactly as they are.",
+};
+
 const STOP = new Set(
   "a an and are as at be by for from has have he her his i if in into is it its may of on or our shall she such that the their them then there these they this to under was were which who will with without you your".split(" "),
 );
@@ -183,6 +200,12 @@ class WetinPage {
     if (words < 4) return { ok: false, reason: "A quote needs at least 4 words to check.", field: "quote" };
     const found = normalise(s.text).includes(q);
     return { ok: true, id: s.id, label: sectionLabel(s), verbatim: found, words, source: s.url };
+  }
+
+  /** Which language to answer the visitor in, from their own words. Changes nothing. */
+  replyLanguage(text) {
+    const language = looksPidgin(text) ? "pidgin" : "english";
+    return { ok: true, language, rule: REPLY_RULES[language] };
   }
 
   // Page operations: the page's own form and reader call these. They show results on the page.
