@@ -120,14 +120,14 @@ test("the agent's reads change nothing on the page", async () => {
   assert.equal(JSON.stringify(page.getState().page), before);
 });
 
-test("the bridge shares only reads, with exact callers, from a page of its own", async () => {
+test("the bridge shares only reads, with every site, from a page of its own", async () => {
   const shared = WetinActionTest.collect(bridge.registerActions);
   assert.deepEqual([...shared.keys()].sort(), [...manifest.actions.agentTools].sort());
   for (const d of shared.values()) {
     assert.equal(d.effect, "read");
     assert.equal(d.availability, "bridge");
-    assert.ok(d.callerOrigins.length > 0 && !d.callerOrigins.includes("*"), `${d.name} must list exact callers until the owner agrees to "*"`);
-    for (const o of d.callerOrigins) assert.equal(new URL(o).origin, o, `${o} is not an exact origin`);
+    // The owner agreed to share these public reads with every site. Writes never get "*".
+    assert.deepEqual(d.callerOrigins, ["*"]);
   }
   // What one visitor has open on Wetin's page never reaches another site.
   App.page.showSearch("notice to quit");

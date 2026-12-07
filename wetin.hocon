@@ -15,9 +15,10 @@
         ]
     },
 
-    # The default model. The site's proxy routes it on hosted Otari (agent-manifest.json).
+    # The default model: a widely available one, so partner sites can run Wetin on their own
+    # router. This site's router (proxy/router.mjs) maps it to its Otari routing policy.
     "llm_config": {
-        "model_name": "wetin-answer"
+        "model_name": "alibaba/qwen3-30b-a3b-instruct-2507"
     },
 
     "max_steps": 12,

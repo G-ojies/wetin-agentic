@@ -1,0 +1,16 @@
+// The Wetin agentic site's paid default router on Cloudflare Workers.
+// Deploy: npx wrangler deploy (from this folder). Secret: npx wrangler secret put OTARI_API_KEY
+{
+  "name": "wetin-agentic-router",
+  "main": "worker.mjs",
+  "compatibility_date": "2025-09-15",
+  "vars": {
+    // The site origins that may call the router. Add the hosted site's origin when it is up.
+    "SITE_ORIGINS": "http://localhost:8070,http://127.0.0.1:8070",
+    "MAX_TOKENS": "900"
+  },
+  "ratelimits": [
+    { "name": "PER_MINUTE", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }
+  ],
+  "observability": { "enabled": true }
+}

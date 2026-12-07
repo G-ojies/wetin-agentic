@@ -10,10 +10,11 @@ import { SiteActions } from "../site-actions.js";
 
 class BridgeActions {
   /**
-   * The sites allowed to call these reads, as exact origins with the port.
-   * Local partner for the two-site check; replace with the hosted partners before hosting.
+   * Every site on the web. Each read returns only what the public page shows (the text of
+   * the law, its source links, whether a quote is in it), and the site owner agreed to share
+   * them with every site (7 Dec 2026). A write, if one is ever added, must list exact sites.
    */
-  static CALLERS = ["http://localhost:8071"];
+  static CALLERS = ["*"];
 
   /** A fresh page of Wetin's own, never the visitor's page on another site. */
   static page = new WetinPage();
