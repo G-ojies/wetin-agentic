@@ -95,6 +95,17 @@ test("check_quote accepts the law's own words and rejects a claim that is not in
   assert.equal(short.ok, false);
 });
 
+test("check_quote refuses the assistant a quote over 40 words, though the page's checker takes any length", async () => {
+  const { App } = await import("../script.js");
+  await App.page.ensureLoaded();
+  const long = App.page.readSection("constitution:35").text.split(/\s+/).slice(0, 60).join(" ");
+  const page = App.page.checkQuote("constitution:35", long);
+  assert.equal(page.verbatim, true);
+  const action = await WetinActionTest.call("check_quote", { id: "constitution:35", quote: long });
+  assert.equal(action.ok, false);
+  assert.match(action.reason, /at most 40/);
+});
+
 test("detect_language tells Pidgin from English", async () => {
   const cases = [
     ["My landlord for Lagos wan pursue me commot. How much notice he suppose give me?", "pidgin"],

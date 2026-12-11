@@ -6,6 +6,9 @@ import { App } from "./script.js";
 // The statutes in data/corpus.json. An enum stops the model from inventing a statute.
 const STATUTES = ["acja", "child-rights", "constitution", "cybercrimes", "labour-act", "ndpa", "police-act", "tenancy-lagos"];
 
+/** The longest quote the assistant may give, in words. */
+export const MAX_QUOTE_WORDS = 40;
+
 // The bridge (bridge/bridge-actions.js) reuses these definitions with a fresh page of its own.
 export class SiteActions {
   static registerActions(actions) {
@@ -112,7 +115,7 @@ export class SiteActions {
     return {
       name: "check_quote",
       description:
-        "Check that a quote is word for word in a section (case, punctuation and line breaks ignored, at least 4 words). Returns verbatim true or false. Call it for every quote before you give it, and drop any quote that comes back false.",
+        "Check that a quote is word for word in a section (case, punctuation and line breaks ignored, 4 to 40 words). Returns verbatim true or false. Call it for every quote before you give it, and drop any quote that comes back false. A longer quote is refused: pick the 8 to 40 words that prove the answer.",
       effect: "read",
       inputSchema: {
         type: "object",
@@ -125,7 +128,13 @@ export class SiteActions {
       },
       execute: async (args) => {
         await page.ensureLoaded();
-        return page.checkQuote(args.id, args.quote);
+        // The assistant quotes short extracts, never a whole subsection. The page's own quote
+        // checker has no upper limit: a reader may check any length.
+        const r = page.checkQuote(args.id, args.quote);
+        if (r.ok && r.words > MAX_QUOTE_WORDS) {
+          return { ok: false, reason: `That quote is ${r.words} words. Quote at most ${MAX_QUOTE_WORDS}: pick the 8 to ${MAX_QUOTE_WORDS} words that prove the answer and check them.`, field: "quote" };
+        }
+        return r;
       },
     };
   }
