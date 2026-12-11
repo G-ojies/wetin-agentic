@@ -30,10 +30,12 @@ function text(status, message, headers = {}) {
  * :param options.origins: The site origins allowed to call it.
  * :param options.maxTokens: max_tokens for every call.
  * :param options.limit: async (ip) => a reason string when the visitor is over a limit, else null.
+ * :param options.cases: optional async (sectionId) => result, from proxy/cases.mjs; serves
+ *   GET /v1/cases?section=<id> to the site's own origins only.
  * :param options.log: (level, ...parts) => void.
  * :return: async (request, ip) => Response.
  */
-export function createRouter({ key, upstream = "https://otari.ai/api/v1", origins, maxTokens = 900, limit = async () => null, log = () => {} }) {
+export function createRouter({ key, upstream = "https://otari.ai/api/v1", origins, maxTokens = 900, limit = async () => null, cases = null, log = () => {} }) {
   if (!key) throw new Error("OTARI_API_KEY is not set");
   const base = upstream.replace(/\/+$/, "");
   const models = Object.keys(MODEL_MAP);
@@ -53,6 +55,15 @@ export function createRouter({ key, upstream = "https://otari.ai/api/v1", origin
     }
     if (request.method === "GET" && path === "/v1/models") {
       return Response.json({ object: "list", data: models.map((id) => ({ id, object: "model" })) }, { headers: corsHeaders });
+    }
+    if (request.method === "GET" && path === "/v1/cases" && cases) {
+      // The site's origins only, so nobody else spends the site's Pandex allowance.
+      if (!allowed) return reply(403, "This lookup only serves the Wetin site.");
+      const why = await limit(ip || "?");
+      if (why) return reply(429, why);
+      const section = new URL(request.url).searchParams.get("section") || "";
+      const result = await cases(section);
+      return Response.json(result, { status: result.ok ? 200 : 400, headers: { ...corsHeaders, "cache-control": "no-store" } });
     }
     if (request.method !== "POST" || path !== "/v1/chat/completions") return reply(404, "Not found");
     if (origin && !allowed) return reply(403, "This router only serves the Wetin site.");

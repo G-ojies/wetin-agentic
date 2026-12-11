@@ -21,8 +21,9 @@ The Constitution of the Federal Republic of Nigeria 1999 (as amended), the Admin
 Criminal Justice Act 2015, the Nigeria Police Act 2020, the Tenancy Law of Lagos State 2011,
 the Labour Act (Cap. L1, LFN 2004), the Nigeria Data Protection Act 2023, the Cybercrimes
 (Prohibition, Prevention, etc.) Act 2015 and the Child's Rights Act 2003:
-1,460 sections in `data/corpus.json`. Wetin does not cover case law, other laws, or other
-states' tenancy laws, and it cannot contact anyone or file anything.
+1,460 sections in `data/corpus.json`. For a section, Wetin can also show Supreme Court of
+Nigeria judgments that name it (see "Court judgments" below). Wetin does not cover other case
+law, other laws, or other states' tenancy laws, and it cannot contact anyone or file anything.
 
 ## How it works
 
@@ -48,10 +49,28 @@ The page's actions (`site-actions.js`), all read-only:
 | `read_section` | read | The full text of one section and its source link |
 | `check_quote` | read | Whether a quote is word for word in a section (case, punctuation and line breaks ignored) |
 | `detect_language` | read | Whether the visitor wrote in Pidgin or English, and the reply rule to follow |
+| `find_court_rulings` | read | Up to 3 Supreme Court of Nigeria judgments that name a section, each with the passage that names it and a link to the judgment |
 
 None of them changes the page. The assistant is told to take facts about the law only from
 these results, never from memory, and never to invent a section, a quote, a time limit or an
 amount.
+
+## Court judgments
+
+`find_court_rulings` and the "Supreme Court judgments that name this section" button in the
+section reader ask the site's router (`GET /v1/cases?section=constitution:35`), which searches
+[Pandex](https://www.pandex.io)'s collection of Supreme Court of Nigeria judgments
+(`proxy/cases.mjs`). The Pandex key is a Worker secret (`PANDEX_API_KEY`) and never reaches a
+browser; the route answers only the site's own origins, under the same per-visitor limit, and
+keeps each section's answer for 12 hours.
+
+A judgment is listed only when its passage names the section and the statute in one phrase,
+such as "Section 35 of the 1999 Constitution". Mentions of another law's section with the same
+number, and of older versions numbered differently (the 1979 Constitution, the Police Act of
+2004), never count. The assistant shows the case name, date, link and the passage word for
+word, and is told never to say what the court decided or that a ruling fits the visitor's
+case. Many sections have no Supreme Court judgment that names them; the answer then says none
+was found.
 
 ## Model calls and privacy
 

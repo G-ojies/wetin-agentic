@@ -77,7 +77,8 @@
       "search_statutes",
       "read_section",
       "check_quote",
-      "detect_language"
+      "detect_language",
+      "find_court_rulings"
     ]
   }
 }

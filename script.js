@@ -90,10 +90,10 @@ export function sectionLabel(s) {
 
 /** Facts about the site that live in code, not in agent instructions. */
 const SITE_FACTS = {
-  what: "Wetin lets you search and read the official text of eight Nigerian statutes and check quotes against them.",
+  what: "Wetin lets you search and read the official text of eight Nigerian statutes, check quotes against them, and see Supreme Court of Nigeria judgments that name a section.",
   notLegalAdvice: "Wetin gives general legal information from the text of the law. It is not a lawyer and does not give advice on a particular case.",
   notSupported: [
-    "case law, court judgments and how courts have applied a section",
+    "judgments of courts other than the Supreme Court of Nigeria, and summaries of what any court decided",
     "laws other than the eight statutes listed here, including other states' tenancy laws",
     "contacting a lawyer, the police or any office for the visitor",
     "filing a complaint or any court document",
@@ -101,8 +101,14 @@ const SITE_FACTS = {
   sources: "Each section links to its official source, given with the section.",
 };
 
+// The site's router looks up Supreme Court judgments for a section (proxy/cases.mjs), so the
+// judgment search key stays on the server. It answers only Wetin's own origins.
+export const CASES_URL = "https://wetin-agentic-router.wetin-hotline-cloudflare.workers.dev/v1/cases";
+
 export class WetinPage {
   constructor() {
+    this.casesUrl = CASES_URL;
+    this.rulings = new Map(); // section id -> lookup result, kept for the visit
     this.index = null;
     this.statutes = [];
     this.lastSearch = null; // what the page's results panel shows
@@ -200,6 +206,35 @@ export class WetinPage {
     if (words < 4) return { ok: false, reason: "A quote needs at least 4 words to check.", field: "quote" };
     const found = normalise(s.text).includes(q);
     return { ok: true, id: s.id, label: sectionLabel(s), verbatim: found, words, source: s.url };
+  }
+
+  /**
+   * Supreme Court of Nigeria judgments whose text names section `id` of its statute, with the
+   * passage that names it and a link to the judgment. Changes nothing on the page.
+   */
+  async findCourtRulings(id) {
+    this.ready();
+    const s = this.index.byId.get(String(id));
+    if (!s) return { ok: false, reason: `There is no section "${id}" here. Use an id from a search result, such as "constitution:35".`, field: "id" };
+    if (this.rulings.has(s.id)) return structuredClone(this.rulings.get(s.id));
+    let r;
+    try {
+      const res = await fetch(`${this.casesUrl}?section=${encodeURIComponent(s.id)}`, { signal: AbortSignal.timeout(20_000) });
+      r = await res.json();
+    } catch {
+      return { ok: false, reason: "The court-judgment search could not be reached. Answer from the statute alone." };
+    }
+    if (!r || r.ok !== true || !Array.isArray(r.cases)) return { ok: false, reason: r?.reason || "The court-judgment search failed. Answer from the statute alone." };
+    const out = {
+      ok: true,
+      id: s.id,
+      label: sectionLabel(s),
+      cases: r.cases.slice(0, 3).map((c) => ({ case: String(c.case), court: String(c.court), date: c.date ?? null, passage: String(c.passage), judgment: c.judgment ?? null })),
+      note: String(r.note || ""),
+      source: String(r.source || ""),
+    };
+    this.rulings.set(s.id, out);
+    return structuredClone(out);
   }
 
   /** Which language to answer the visitor in, from their own words. Changes nothing. */

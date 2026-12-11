@@ -4,7 +4,8 @@
 // copy of the statute index (data/corpus.json). Nothing here sees Wetin's page or what a
 // visitor did on it: the bridge copy of get_site_info leaves out the page's open search and
 // section. Every shared action only reads, and returns only what the public page shows: the
-// text of the law, its official source links, and whether a quote is in it.
+// text of the law, its official source links, whether a quote is in it, and the public
+// Supreme Court judgments that name a section.
 import { WetinPage } from "../script.js";
 import { SiteActions } from "../site-actions.js";
 
@@ -34,6 +35,7 @@ class BridgeActions {
       SiteActions.readSectionAction(page),
       SiteActions.checkQuoteAction(page),
       SiteActions.detectLanguageAction(page),
+      SiteActions.courtRulingsAction(page),
     ]) {
       actions.register({ ...action, availability: "bridge", callerOrigins: BridgeActions.CALLERS });
     }

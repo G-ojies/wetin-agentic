@@ -14,6 +14,26 @@ export class SiteActions {
     actions.register(SiteActions.readSectionAction());
     actions.register(SiteActions.checkQuoteAction());
     actions.register(SiteActions.detectLanguageAction());
+    actions.register(SiteActions.courtRulingsAction());
+  }
+
+  static courtRulingsAction(page = App.page) {
+    return {
+      name: "find_court_rulings",
+      description:
+        "Find Supreme Court of Nigeria judgments whose text names one section, such as 'constitution:35'. Returns up to 3 cases, each with the case name, date, the passage from the judgment that names the section, and a link to the judgment. The passage shows the court dealing with the section; it is not a summary of what the court decided. An empty list means none was found.",
+      effect: "read",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["id"],
+        properties: { id: { type: "string", minLength: 3, maxLength: 40, description: "Section id from website_search_statutes, such as 'constitution:35'." } },
+      },
+      execute: async (args) => {
+        await page.ensureLoaded();
+        return page.findCourtRulings(args.id);
+      },
+    };
   }
 
   static detectLanguageAction(page = App.page) {

@@ -1,4 +1,4 @@
-// The page's own controls: search form, section reader, quote checker. They call the same
+// The page's own controls: search form, section reader (with its court judgments), quote checker. They call the same
 // App.page methods as the assistant's site actions.
 import { App } from "./script.js";
 
@@ -36,6 +36,44 @@ function renderReader() {
   $("#reader-text").textContent = r.text;
   $("#reader-source").href = r.source;
   $("#quote-section").value = r.id;
+  if ($("#rulings").dataset.id !== r.id) {
+    $("#rulings").dataset.id = r.id;
+    $("#rulings-status").textContent = "";
+    $("#rulings-list").replaceChildren();
+  }
+}
+
+async function showRulings() {
+  const id = $("#rulings").dataset.id;
+  const status = $("#rulings-status");
+  const list = $("#rulings-list");
+  if (!id) return;
+  status.textContent = "Searching Supreme Court judgments…";
+  list.replaceChildren();
+  const r = await page.findCourtRulings(id);
+  if ($("#rulings").dataset.id !== id) return; // the reader moved on to another section
+  if (!r.ok) {
+    status.textContent = r.reason;
+    return;
+  }
+  status.textContent = r.cases.length
+    ? `${r.cases.length} judgment${r.cases.length > 1 ? "s" : ""} name ${r.label}. Each passage shows the court dealing with the section; it is not a summary of the decision. Source: ${r.source}.`
+    : `No Supreme Court judgment found that names ${r.label}.`;
+  for (const c of r.cases) {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.textContent = `${c.case}${c.date ? ` (${c.date})` : ""}`;
+    if (c.judgment && /^https:\/\//.test(c.judgment)) {
+      a.href = c.judgment;
+      a.target = "_blank";
+      a.rel = "noopener";
+    }
+    const p = document.createElement("p");
+    p.className = "excerpt";
+    p.textContent = c.passage;
+    li.append(a, p);
+    list.append(li);
+  }
 }
 
 page.render = () => {
@@ -59,6 +97,8 @@ async function start() {
     const r = page.showSearch($("#search-query").value);
     status.textContent = r.ok ? (r.results.length ? `${r.results.length} sections match.` : "No section matches. Try other words.") : r.reason;
   });
+
+  $("#rulings-button").addEventListener("click", showRulings);
 
   $("#quote-form").addEventListener("submit", (ev) => {
     ev.preventDefault();

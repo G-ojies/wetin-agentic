@@ -261,7 +261,10 @@ class AgentifiedSiteTest {
     assert.ok(instructions.includes("Never invent a section number, a statute, a quote, a time limit or an amount."));
     assert.ok(instructions.includes("say so plainly, then say what Wetin can do: show what the law says."));
     // What Wetin cannot do: the line the decline rule relies on.
-    assert.ok(instructions.includes("Wetin cannot: give advice on a particular case, cite case law or court judgments"));
+    assert.ok(instructions.includes("Wetin cannot: give advice on a particular case, cite other case law or other courts' judgments"));
+    // Court judgments come only from the lookup, and never with a claim about the decision.
+    assert.ok(instructions.includes("name a Supreme Court judgment only when website_find_court_rulings returned it"));
+    assert.ok(instructions.includes("Never say what the court decided, who won, or that a ruling applies to the visitor's case."));
     assert.ok(instructions.includes("file a complaint or court document"));
     // A partner network gets the reads its site's bridge shares, so the old peer rules,
     // which told it that it had no tools, are gone.

@@ -1,9 +1,10 @@
 // Local stand-in for the site's paid default router. The hosted one is proxy/worker.mjs;
 // both run the same rules from proxy/router.mjs.
-//   OTARI_API_KEY=... node proxy/dev-proxy.mjs   (listens on 127.0.0.1:8787)
+//   OTARI_API_KEY=... [PANDEX_API_KEY=...] node proxy/dev-proxy.mjs   (listens on 127.0.0.1:8787)
 import http from "node:http";
 import { Readable } from "node:stream";
 import { createRouter, memoryLimiter } from "./router.mjs";
+import { createCaseFinder } from "./cases.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const handle = createRouter({
@@ -12,6 +13,7 @@ const handle = createRouter({
   origins: (process.env.SITE_ORIGINS || "http://localhost:8080,http://127.0.0.1:8080").split(","),
   maxTokens: Number(process.env.MAX_TOKENS || 900),
   limit: memoryLimiter(Number(process.env.PER_MINUTE || 30), Number(process.env.PER_DAY || 300)),
+  cases: process.env.PANDEX_API_KEY ? createCaseFinder({ key: process.env.PANDEX_API_KEY }) : null,
   log: (level, ...parts) => (level === "error" ? console.error : console.log)(new Date().toISOString(), ...parts),
 });
 
