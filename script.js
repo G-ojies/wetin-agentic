@@ -41,6 +41,65 @@ function tokens(text) {
 // Sections that match almost any query (definitions, short titles) are left out of search.
 const NOT_SEARCHABLE = /^(interpretations?|citation|short title|definitions?)$/i;
 
+/**
+ * The sections that settle the most common kinds of question, ported from the Wetin hotline
+ * (src/topics.ts), where they were tested on real calls. A search whose words match a topic
+ * lists its first sections first, marked core, so the main rule (such as the one-day limit in
+ * section 35 of the Constitution) is found whatever words the search uses. Pidgin words are
+ * kept: the page's own search takes the visitor's words.
+ */
+export const TOPICS = [
+  {
+    name: "arrest",
+    match: /\b(arrest|detain|detention|custody|cell|station|carry (?:me|am|him|her|dem) go|lock (?:me|am|him|her) up|bail|remand|police|handcuff)/i,
+    sections: ["constitution:35", "acja:30", "police-act:62", "acja:6", "police-act:35", "acja:8", "acja:7", "police-act:64"],
+  },
+  {
+    name: "search",
+    match: /\b(search|check my phone|my phone|checkpoint|seize|seized|collect (?:my|am)|warrant)/i,
+    sections: ["constitution:37", "police-act:50", "police-act:51", "police-act:58"],
+  },
+  {
+    name: "beating",
+    match: /\b(beat|beating|slap|torture|flog|wound|injur|assault)/i,
+    sections: ["constitution:34", "police-act:37", "acja:8"],
+  },
+  {
+    name: "tenancy",
+    match: /\b(landlord|tenant|tenancy|rent|evict|quit notice|notice to quit|pursue me|comot for (?:the )?house|lock (?:my|the) (?:shop|house|door))/i,
+    sections: ["tenancy-lagos:13", "tenancy-lagos:8", "tenancy-lagos:4", "tenancy-lagos:18", "tenancy-lagos:37"],
+  },
+  {
+    name: "sick pay",
+    match: /\b(sick|illness|ill health|hospital)/i,
+    sections: ["labour-act:16"],
+  },
+  {
+    name: "work",
+    match: /\b(salary|wage|wages|pay me|paid|employer|employee|sack|fired|dismiss|overtime|annual leave|sick leave|maternity|pregnan)/i,
+    sections: ["labour-act:15", "labour-act:11", "labour-act:5", "labour-act:13", "labour-act:18", "labour-act:54"],
+  },
+  {
+    name: "online",
+    match: /\b(online|internet|social media|facebook|instagram|tiktok|whatsapp|twitter|my (?:picture|pictures|photo|photos|video|videos|nude|data)|blackmail|harass|stalk|cyber|hack|impersonat|fake account)/i,
+    sections: ["constitution:37", "cybercrimes:24", "ndpa:25", "ndpa:46"],
+  },
+];
+
+/** How many core sections a search lists first, at most. */
+const MAX_CORE = 3;
+
+/** The core sections for the topics a text matches, in topic order, without repeats. */
+export function coreSections(text) {
+  const t = String(text || "");
+  const ids = [];
+  for (const topic of TOPICS) {
+    if (!topic.match.test(t)) continue;
+    for (const id of topic.sections.slice(0, MAX_CORE)) if (!ids.includes(id)) ids.push(id);
+  }
+  return ids.slice(0, MAX_CORE);
+}
+
 /** Plain BM25 over section title and text. Small enough to run in the browser. */
 export class StatuteIndex {
   constructor(sections) {
@@ -170,13 +229,19 @@ export class WetinPage {
     if (!q) return { ok: false, reason: "Give some words to search for.", field: "query" };
     if (statute && !this.statuteKeys().includes(statute)) return { ok: false, reason: `No statute called "${statute}" here.`, field: "statute" };
     const n = Math.max(1, Math.min(8, Number(limit) || 5));
-    let hits = this.index.search(q, statute ? 200 : n);
-    if (statute) hits = hits.filter((h) => h.section.statute === statute).slice(0, n);
+    let hits = this.index.search(q, statute ? 200 : n + MAX_CORE);
+    if (statute) hits = hits.filter((h) => h.section.statute === statute);
+    const core = coreSections(q)
+      .map((id) => this.index.byId.get(id))
+      .filter((sec) => sec && (!statute || sec.statute === statute));
+    const coreIds = new Set(core.map((sec) => sec.id));
+    const ordered = [...core.map((section) => ({ section, core: true })), ...hits.filter((h) => !coreIds.has(h.section.id))].slice(0, n);
     return {
       ok: true,
       query: q,
-      results: hits.map(({ section: s }) => ({
+      results: ordered.map(({ section: s, core: isCore }) => ({
         id: s.id,
+        ...(isCore ? { core: true } : {}),
         label: sectionLabel(s),
         title: s.title,
         excerpt: s.text.replace(/\s+/g, " ").slice(0, 600),

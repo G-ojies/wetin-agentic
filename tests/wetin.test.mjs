@@ -63,6 +63,30 @@ test("search finds the section that settles a common question", async () => {
   assert.ok((await WetinActionTest.ids("wages absence temporary illness", "labour-act")).includes("labour-act:16"));
 });
 
+test("a situation's own words put the main section first, marked core", async () => {
+  const first = async (query, statute) => {
+    const r = await WetinActionTest.call("search_statutes", statute ? { query, statute } : { query });
+    return r.results[0];
+  };
+  // The arrest question that once got only ACJA s.30: s.35 of the Constitution now leads.
+  const arrest = await first("Police arrested my brother yesterday. How long can they hold him before court?");
+  assert.equal(arrest.id, "constitution:35");
+  assert.equal(arrest.core, true);
+  assert.equal((await first("arrest without warrant time limit")).id, "constitution:35");
+  assert.equal((await first("My landlord wan pursue me commot")).id, "tenancy-lagos:13");
+  assert.equal((await first("employer refused to pay wages because I was sick")).id, "labour-act:16");
+  // A statute filter keeps only that statute's core sections.
+  const police = await first("arrest bail", "police-act");
+  assert.equal(police.id, "police-act:62");
+  // No topic: plain ranking, nothing marked core.
+  const plain = await WetinActionTest.call("search_statutes", { query: "freedom of religion" });
+  assert.ok(plain.results.every((r) => !r.core));
+  // Never more results than asked, and no section twice.
+  const r = await WetinActionTest.call("search_statutes", { query: "police arrested detained custody", limit: 4 });
+  assert.equal(r.results.length, 4);
+  assert.equal(new Set(r.results.map((x) => x.id)).size, 4);
+});
+
 test("search refuses an unknown statute and empty words", async () => {
   const bad = await WetinActionTest.call("search_statutes", { query: "notice", statute: "nonsense" }).catch((e) => ({ ok: false, reason: e.message }));
   assert.equal(bad.ok, false);
