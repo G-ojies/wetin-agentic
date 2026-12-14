@@ -73,7 +73,7 @@ export class SiteActions {
     return {
       name: "search_statutes",
       description:
-        "Search the eight Nigerian statutes. Returns up to 8 sections, each with id, label (say it exactly when citing), title, the first 600 characters and the official source link. Results marked core: true are the main sections for that kind of situation (arrest, search, beating, tenancy, work, online) and come first. Use formal legal words, not the visitor's words: 'arrest without warrant', 'notice to quit yearly tenant', 'wages payment'. Make 2 or 3 searches with different words when the first misses.",
+        "Search the eight Nigerian statutes. Returns up to 8 sections, each with id, label (say it exactly when citing), title, an excerpt (the part of the section that best matches the search, up to 600 characters; a core section's excerpt starts at the subsection that holds its main rule) and the official source link. Results marked core: true are the main sections for that kind of situation (arrest, search, beating, sick pay, tenancy, work, online) and come first. Search first with the plain words of what happened, then with formal legal words such as 'arrest without warrant', 'notice to quit yearly tenant', 'wages payment'.",
       effect: "read",
       inputSchema: {
         type: "object",

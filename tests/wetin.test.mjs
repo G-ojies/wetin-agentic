@@ -72,6 +72,9 @@ test("a situation's own words put the main section first, marked core", async ()
   const arrest = await first("Police arrested my brother yesterday. How long can they hold him before court?");
   assert.equal(arrest.id, "constitution:35");
   assert.equal(arrest.core, true);
+  // Its excerpt starts at subsection (4) and reaches the meaning of "a reasonable time" in (5).
+  assert.match(arrest.excerpt, /^… \(4\) Any person who is arrested/);
+  assert.match(arrest.excerpt, /forty kilometres/);
   assert.equal((await first("arrest without warrant time limit")).id, "constitution:35");
   assert.equal((await first("My landlord wan pursue me commot")).id, "tenancy-lagos:13");
   assert.equal((await first("employer refused to pay wages because I was sick")).id, "labour-act:16");
@@ -85,6 +88,13 @@ test("a situation's own words put the main section first, marked core", async ()
   const r = await WetinActionTest.call("search_statutes", { query: "police arrested detained custody", limit: 4 });
   assert.equal(r.results.length, 4);
   assert.equal(new Set(r.results.map((x) => x.id)).size, 4);
+});
+
+test("a search result's excerpt shows the subsection that best matches the words", async () => {
+  const r = await WetinActionTest.call("search_statutes", { query: "entitled to compensation and public apology from the appropriate authority", statute: "constitution", limit: 3 });
+  const s35 = r.results.find((x) => x.id === "constitution:35");
+  assert.ok(s35, "section 35 is found");
+  assert.match(s35.excerpt, /^… \(6\) Any person who is unlawfully arrested or detained shall be entitled to compensation/);
 });
 
 test("search refuses an unknown statute and empty words", async () => {

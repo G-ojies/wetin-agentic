@@ -52,7 +52,7 @@ export const TOPICS = [
   {
     name: "arrest",
     match: /\b(arrest|detain|detention|custody|cell|station|carry (?:me|am|him|her|dem) go|lock (?:me|am|him|her) up|bail|remand|police|handcuff)/i,
-    sections: ["constitution:35", "acja:30", "police-act:62", "acja:6", "police-act:35", "acja:8", "acja:7", "police-act:64"],
+    sections: ["constitution:35#4", "acja:30", "police-act:62", "acja:6", "police-act:35", "acja:8", "acja:7", "police-act:64"],
   },
   {
     name: "search",
@@ -89,15 +89,65 @@ export const TOPICS = [
 /** How many core sections a search lists first, at most. */
 const MAX_CORE = 3;
 
-/** The core sections for the topics a text matches, in topic order, without repeats. */
+/**
+ * The core sections for the topics a text matches, in topic order, without repeats. An entry
+ * may name the subsection its excerpt starts at ("constitution:35#4"): the one that holds the
+ * rule people ask about, such as the meaning of "a reasonable time" in section 35(4)-(5).
+ */
 export function coreSections(text) {
   const t = String(text || "");
-  const ids = [];
+  const out = [];
   for (const topic of TOPICS) {
     if (!topic.match.test(t)) continue;
-    for (const id of topic.sections.slice(0, MAX_CORE)) if (!ids.includes(id)) ids.push(id);
+    for (const entry of topic.sections.slice(0, MAX_CORE)) {
+      const [id, from] = entry.split("#");
+      if (!out.some((c) => c.id === id)) out.push({ id, from: from ?? null });
+    }
   }
-  return ids.slice(0, MAX_CORE);
+  return out.slice(0, MAX_CORE);
+}
+
+const EXCERPT = 600; // characters in a search result's excerpt
+const CORE_EXCERPT = 1100; // a core section's excerpt from its named subsection
+
+/** A section's subsections: where each "(n) Capital..." starts. The whole text when it has none. */
+function subsections(text) {
+  const starts = [];
+  const re = /(?:^|\s)\((\d+)\)\s+(?=[A-Z"“])/g;
+  for (let m; (m = re.exec(text)); ) starts.push({ n: m[1], at: m.index + (m[0].startsWith("(") ? 0 : 1) });
+  if (!starts.length || starts[0].at > 0) starts.unshift({ n: null, at: 0 });
+  return starts.map((st, i) => ({ n: st.n, at: st.at, end: i + 1 < starts.length ? starts[i + 1].at : text.length }));
+}
+
+/** Word stems for matching excerpts: the first 5 letters, so "arrested" matches "arrest". */
+function stems(text) {
+  return new Set(tokens(text).map((t) => t.slice(0, 5)));
+}
+
+/**
+ * The excerpt a search result shows: from the subsection `from` when given (core sections),
+ * else from the subsection whose words best match the query, so the part that answers the
+ * question is in view and not only the section's opening.
+ */
+export function excerptFor(text, query, from = null) {
+  const t = String(text).replace(/[ \t]+/g, " ");
+  const subs = subsections(t);
+  let start = 0;
+  let max = EXCERPT;
+  const named = from && subs.find((x) => x.n === String(from));
+  if (named) {
+    start = named.at;
+    max = CORE_EXCERPT;
+  } else if (subs.length > 1) {
+    const q = stems(query);
+    let best = -1;
+    for (const sub of subs) {
+      const score = [...stems(t.slice(sub.at, sub.end))].filter((w) => q.has(w)).length;
+      if (score > best) [best, start] = [score, sub.at];
+    }
+  }
+  const body = t.slice(start).replace(/\s+/g, " ").trim();
+  return `${start > 0 ? "… " : ""}${body.slice(0, max)}`;
 }
 
 /** Plain BM25 over section title and text. Small enough to run in the browser. */
@@ -232,19 +282,19 @@ export class WetinPage {
     let hits = this.index.search(q, statute ? 200 : n + MAX_CORE);
     if (statute) hits = hits.filter((h) => h.section.statute === statute);
     const core = coreSections(q)
-      .map((id) => this.index.byId.get(id))
-      .filter((sec) => sec && (!statute || sec.statute === statute));
-    const coreIds = new Set(core.map((sec) => sec.id));
-    const ordered = [...core.map((section) => ({ section, core: true })), ...hits.filter((h) => !coreIds.has(h.section.id))].slice(0, n);
+      .map(({ id, from }) => ({ section: this.index.byId.get(id), from, core: true }))
+      .filter(({ section: sec }) => sec && (!statute || sec.statute === statute));
+    const coreIds = new Set(core.map((c) => c.section.id));
+    const ordered = [...core, ...hits.filter((h) => !coreIds.has(h.section.id))].slice(0, n);
     return {
       ok: true,
       query: q,
-      results: ordered.map(({ section: s, core: isCore }) => ({
+      results: ordered.map(({ section: s, core: isCore, from }) => ({
         id: s.id,
         ...(isCore ? { core: true } : {}),
         label: sectionLabel(s),
         title: s.title,
-        excerpt: s.text.replace(/\s+/g, " ").slice(0, 600),
+        excerpt: excerptFor(s.text, q, from),
         source: s.url,
       })),
     };
