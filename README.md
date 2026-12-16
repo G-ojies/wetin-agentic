@@ -89,7 +89,7 @@ tab: the tab keeps using the key until it is closed.
 Other agent websites can put Wetin's network URL in their agents' `tools`. Their visitor first
 sees a consent card naming Wetin and the start of the request. Wetin's network then runs in
 that visitor's browser, on the calling site's router or the visitor's key. Wetin's bridge
-(`bridge/bridge-actions.js`) shares its five reads with every site: they return only what
+(`bridge/bridge-actions.js`) shares its six reads with every site: they return only what
 Wetin's public page shows. Each runs in a hidden frame on Wetin's own origin with a fresh copy
 of the statutes; nothing a visitor has open on Wetin's page is shared. Wetin's network calls
 no other sites.
@@ -108,7 +108,7 @@ real organisation. Its assistant (`help_desk.hocon`) asks Wetin about the law:
   names, emails or phone numbers in it, but the runtime does not filter it, so the visitor
   checks it on the card.
 - **Wetin's network runs in the help desk visitor's browser**, on the help desk's router or
-  the visitor's key, with Wetin's five shared reads. A call costs more than the card's token
+  the visitor's key, with Wetin's six shared reads. A call costs more than the card's token
   estimate: Wetin's agents make several model calls of their own.
 
 ## Run it locally
