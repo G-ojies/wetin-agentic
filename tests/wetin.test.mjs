@@ -140,6 +140,26 @@ test("check_quote refuses the assistant a quote over 40 words, though the page's
   assert.match(action.reason, /at most 40/);
 });
 
+test("guardQuotes removes over-long and unchecked quotes from a finished answer", async () => {
+  const { App, guardQuotes } = await import("../script.js");
+  await App.page.ensureLoaded();
+  const visitor = "My landlord for Lagos wan pursue me commot. How much notice he suppose give me?";
+  const src = (q) => App.page.quoteSource(q, visitor);
+  // A real answer from 18 Dec: section 13 copied past the checker, 44 words.
+  const long = "“a week’s notice for a tenant at will; (b) one (1) month’s notice for a monthly tenant; (c) three (3) months notice for a quarterly tenant; (d) three (3) months notice for a half-yearly tenant; and (e) six months notice for a yearly tenant”";
+  const ok = "\"six months notice for a yearly tenant\"";
+  const fake = "\"the police can detain anyone for one month without charge\"";
+  const own = "\"How much notice he suppose give me\"";
+  const term = "\"tenant at will\"";
+  const out = guardQuotes(`> ${long} — s.13\n${ok}\n${fake}\n${own}\n${term}`, src);
+  assert.match(out, /^> \[quote left out: longer than 40 words/);
+  assert.ok(out.includes(ok), "a checked quote of 40 words or fewer stays");
+  assert.ok(!out.includes("detain anyone"), "a quote not in the law goes");
+  assert.ok(out.includes(own), "the visitor's own words may be quoted");
+  assert.ok(out.includes(term), "a short quoted term is left alone");
+  assert.equal(guardQuotes("No quotes here.", src), "No quotes here.");
+});
+
 test("detect_language tells Pidgin from English", async () => {
   const cases = [
     ["My landlord for Lagos wan pursue me commot. How much notice he suppose give me?", "pidgin"],

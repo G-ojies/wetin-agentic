@@ -1,13 +1,13 @@
 // Registers Wetin's operations with the agent runtime. agent-manifest.json loads this module
 // through "actions.module"; the names in "actions.agentTools" become model tools called
 // website_<name>. Every action here only reads: none changes the page or sends anything.
-import { App } from "./script.js";
+import { App, MAX_QUOTE_WORDS } from "./script.js";
 
 // The statutes in data/corpus.json. An enum stops the model from inventing a statute.
 const STATUTES = ["acja", "child-rights", "constitution", "cybercrimes", "labour-act", "ndpa", "police-act", "tenancy-lagos"];
 
 /** The longest quote the assistant may give, in words. */
-export const MAX_QUOTE_WORDS = 40;
+export { MAX_QUOTE_WORDS };
 
 // The bridge (bridge/bridge-actions.js) reuses these definitions with a fresh page of its own.
 export class SiteActions {

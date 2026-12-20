@@ -212,6 +212,35 @@ const SITE_FACTS = {
 
 // The site's router looks up Supreme Court judgments for a section (proxy/cases.mjs), so the
 // judgment search key stays on the server. It answers only Wetin's own origins.
+/** The longest quote from the law an answer may show, in words (normalised). */
+export const MAX_QUOTE_WORDS = 40;
+/** Shorter quoted phrases (a term, a title) are left as they are. */
+const MIN_GUARDED_WORDS = 6;
+const QUOTED = /“([^”\n]+)”|"([^"\n]+)"/g;
+
+/**
+ * The last check before an answer is shown. The prompt asks for checked quotes of at most 40
+ * words, but a model can still copy a section's text past the checker. Each quoted passage of
+ * six words or more must be word for word in the law (and then at most 40 words), in a court
+ * passage this page returned, or in the visitor's own words; anything else is replaced by a
+ * short note, so the page never shows a quote nobody checked.
+ *
+ * :param text: The answer, as markdown.
+ * :param sourceOf: (quote) -> "law" | "ruling" | "visitor" | null, such as WetinPage.quoteSource.
+ * :return: The answer with the failing quotes replaced.
+ */
+export function guardQuotes(text, sourceOf) {
+  return String(text ?? "").replace(QUOTED, (whole, curly, straight) => {
+    const quote = curly ?? straight;
+    const n = normalise(quote).split(" ").filter(Boolean).length;
+    if (n < MIN_GUARDED_WORDS) return whole;
+    const source = sourceOf(quote);
+    if (!source) return "[quote left out: it could not be checked word for word against the law]";
+    if (source === "law" && n > MAX_QUOTE_WORDS) return `[quote left out: longer than ${MAX_QUOTE_WORDS} words, open the official text to read it]`;
+    return whole;
+  });
+}
+
 export const CASES_URL = "https://wetin-agentic-router.wetin-hotline-cloudflare.workers.dev/v1/cases";
 
 export class WetinPage {
@@ -350,6 +379,23 @@ export class WetinPage {
     };
     this.rulings.set(s.id, out);
     return structuredClone(out);
+  }
+
+  /**
+   * Where a quote in an answer comes from: "law" (word for word in a section), "ruling" (in a
+   * judgment passage this page returned), "visitor" (the visitor's own words), or null.
+   */
+  quoteSource(quote, visitorText = "") {
+    this.ready();
+    const q = normalise(quote);
+    if (!q) return null;
+    if (!this.lawText) this.lawText = this.index.sections.map((s) => normalise(s.text));
+    if (this.lawText.some((t) => t.includes(q))) return "law";
+    for (const r of this.rulings.values()) {
+      if (r.cases.some((c) => normalise(c.passage).includes(q))) return "ruling";
+    }
+    if (normalise(visitorText).includes(q)) return "visitor";
+    return null;
   }
 
   /** Which language to answer the visitor in, from their own words. Changes nothing. */

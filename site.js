@@ -2,7 +2,8 @@
 //   <script type="module" src="site.js"></script>
 // The page needs the mount markup from assistant-section.html.
 // Wetin has no irreversible actions (every site action only reads), so no dialog needs the
-// page object and there is no import here.
+// page object. The page object is imported only to check the quotes in each finished answer.
+import { App, guardQuotes } from "./script.js";
 
 /**
  * Boots the browser runtime in the page's assistant section.
@@ -44,6 +45,7 @@ export class AssistantMount {
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
+      AssistantMount.guardAnswers(booted.engine);
       // Without a key the chat cannot answer yet. This is the same test as the
       // runtime's "API key required" badge in runtime/ui.js.
       // The template's check misses a site-paid default router (llm_router.publisher_funded):
@@ -64,6 +66,21 @@ export class AssistantMount {
       console.error("Assistant startup failed", error);
       return null;
     }
+  }
+
+  /**
+   * Check the quotes in every finished answer before the chat shows it (guardQuotes in
+   * script.js). The runtime's stream reads its result from engine.runTurn, so this wraps it.
+   */
+  static guardAnswers(engine) {
+    const runTurn = engine.runTurn.bind(engine);
+    engine.runTurn = async (userText, options) => {
+      const result = await runTurn(userText, options);
+      if (result && typeof result.text === "string" && App.page.index) {
+        result.text = guardQuotes(result.text, (q) => App.page.quoteSource(q, userText));
+      }
+      return result;
+    };
   }
 
   /**
