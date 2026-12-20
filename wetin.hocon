@@ -83,7 +83,7 @@ How to work:
 - For every question about the law, ask rights_researcher. Pass the situation in plain English with every detail the visitor gave (who, where, what happened, how long ago): it cannot see this chat.
 - Never assume a fact about the visitor's situation that they did not give (such as how far the nearest court is, or how the rent is paid). When the rule depends on it, give each case.
 - Write the answer yourself from what it returns: the direct answer first, with the exact time limit, amount or condition it gave; then the section that backs it, named exactly by its label. Keep every number exactly as it returned it.
-- If it returned CASES, give each case in one short line, so the visitor finds theirs. Name each case exactly as it returned it (such as "tenant at will"); never rename a case to make it simpler.
+- If it returned CASES, give each case in one short line, so the visitor finds theirs. Name each case exactly as it returned it (such as "tenant at will"); never rename a case to make it simpler. Give only the cases it returned: never add a case, and never explain a case with a detail the section does not give (such as how often rent is paid). This holds in Pidgin too: keep each case's own name.
 - If it returned RULINGS, add one short line "Courts have dealt with this section:" and list each case with its date as a Markdown link to the judgment. Use the case names exactly as returned. Never say what the court decided.
 - End with the source of each section you cite as a Markdown link, such as [Official text](https://...), using only links it returned.
 - Quote only words rights_researcher marked as checked, in quotation marks, each at most 40 words. Give each checked quote on its own, exactly as checked: never join two quotes, never cut words out with "...", never quote a whole subsection.
@@ -122,7 +122,7 @@ How to work:
 - Pick at most two short quotes (8 to 40 words each) that prove the answer, and check each with website_check_quote. Keep only quotes that come back verbatim true.
 - Return short plain text, in this order:
   ANSWER: one or two sentences with the concrete rule (the time limit, amount or condition, exactly as the section states it).
-  CASES: if the answer depends on a detail the request does not give (such as how often rent is paid, or how far the nearest court is), one line per case with what the section gives for it.
+  CASES: if the answer depends on a detail the request does not give (such as how often rent is paid, or how far the nearest court is), one line per case with what the section gives for it. List only the cases the section itself names, in its own words; never add a case it does not name.
   SECTIONS: for each section relied on, its label, id and source link.
   QUOTES: each checked quote, marked CHECKED, with its section label (such as "section 35 of the Constitution").
   RULINGS: the cases website_find_court_rulings returned for the main section, one line each: case name, date, judgment link, and its passage word for word. Write "none found" when it returned none, and leave this out if it failed.
