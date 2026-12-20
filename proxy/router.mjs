@@ -35,7 +35,7 @@ function text(status, message, headers = {}) {
  * :param options.log: (level, ...parts) => void.
  * :return: async (request, ip) => Response.
  */
-export function createRouter({ key, upstream = "https://otari.ai/api/v1", origins, maxTokens = 900, limit = async () => null, cases = null, log = () => {} }) {
+export function createRouter({ key, upstream = "https://api.otari.ai/api/v1", origins, maxTokens = 900, limit = async () => null, cases = null, log = () => {} }) {
   if (!key) throw new Error("OTARI_API_KEY is not set");
   const base = upstream.replace(/\/+$/, "");
   const models = Object.keys(MODEL_MAP);
